@@ -95,6 +95,7 @@ def main():
     # ¿qué motores están disponibles? (los que no tienen key devuelven None y se saltan)
     detalle, comp_counter = [], {}
     engines_run = set()
+    fallos = {}  # motor -> [veces, ultimo error]
     per_engine = {name: {"citado": 0, "mencionado": 0, "queries": 0} for name in ENGINES}
 
     for q in queries:
@@ -105,6 +106,10 @@ def main():
             except Exception as e:
                 res = None
                 per_eng_status[name] = f"error: {str(e)[:50]}"
+                # Solo tipo y codigo HTTP: el texto del error puede traer la URL con la key.
+                http = getattr(getattr(e, "response", None), "status_code", None)
+                motivo = type(e).__name__ + (f" HTTP {http}" if http else "")
+                fallos[name] = [fallos.get(name, [0])[0] + 1, motivo]
             if not res:
                 continue
             engines_run.add(name)
@@ -152,6 +157,10 @@ def main():
     hist["snapshots"] = [s for s in hist["snapshots"] if s["date"] != today] + [snap]
     HIST.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
     (TMP / "geo_citation.json").write_text(json.dumps(snap, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    for name, (veces, motivo) in sorted(fallos.items()):
+        print(f"\nAVISO: el motor {name} fallo en {veces} de {n} preguntas ({motivo}). "
+              "Esas preguntas NO cuentan en su tasa.")
 
     if not engines_run:
         print("\nERROR: ningún motor GEO disponible. Pon GOOGLE_GENERATIVE_AI_API_KEY "

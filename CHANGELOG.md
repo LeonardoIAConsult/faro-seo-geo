@@ -3,6 +3,13 @@
 Todos los cambios notables de Faro SEO·GEO. Formato basado en
 [Keep a Changelog](https://keepachangelog.com/es/1.1.0/).
 
+## [0.2.4] — 2026-12-28
+
+### Fixed
+- **GEO:** si un motor (ChatGPT, Gemini o Perplexity) falla, `geo_citation.py` lo dice al terminar:
+  qué motor, en cuántas preguntas y el tipo de error. Antes el fallo quedaba solo en el JSON y
+  la corrida parecía completa.
+
 ## [0.2.3] — 2026-12-28
 
 ### Fixed

@@ -49,3 +49,37 @@ def test_best_picks_highest():
     assert gc.best(["ausente", "CITADO (fuente)", "mencionado (texto)"]).startswith("CITADO")
     assert gc.best(["ausente", "mencionado (texto)"]) == "mencionado (texto)"
     assert gc.best([]) == "ausente"
+
+
+def _correr_main(monkeypatch, tmp_path, engines):
+    monkeypatch.setattr(gc, "ENGINES", engines)
+    monkeypatch.setattr(gc, "QUERIES", ["q1", "q2"])
+    monkeypatch.setattr(gc, "HIST", tmp_path / "hist.json")
+    monkeypatch.setattr(gc, "TMP", tmp_path)
+    monkeypatch.setattr(gc.time, "sleep", lambda s: None)
+    monkeypatch.setattr(gc.sys, "argv", ["geo_citation.py", "--no-gsc"])
+    return gc.main()
+
+
+def _motor_ok(q, model=None):
+    return {"answer": "respuesta", "sources": ["a.com"]}
+
+
+def test_motor_caido_se_avisa_sin_filtrar_la_key(monkeypatch, tmp_path, capsys):
+    import requests
+
+    def caido(q):
+        r = requests.Response()
+        r.status_code = 404
+        raise requests.HTTPError("x?key=SECRETA", response=r)
+
+    assert _correr_main(monkeypatch, tmp_path, {"gemini": _motor_ok, "openai": caido}) == 0
+    out = capsys.readouterr().out
+    assert "AVISO: el motor openai fallo en 2 de 2 preguntas (HTTPError HTTP 404)" in out
+    assert "SECRETA" not in out
+
+
+def test_motor_sin_key_no_da_aviso(monkeypatch, tmp_path, capsys):
+    motores = {"gemini": _motor_ok, "openai": lambda q: None}
+    assert _correr_main(monkeypatch, tmp_path, motores) == 0
+    assert "AVISO" not in capsys.readouterr().out
