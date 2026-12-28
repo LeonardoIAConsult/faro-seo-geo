@@ -3,6 +3,14 @@
 Todos los cambios notables de Faro SEO·GEO. Formato basado en
 [Keep a Changelog](https://keepachangelog.com/es/1.1.0/).
 
+## [0.2.3] — 2026-12-28
+
+### Fixed
+- **GEO:** el modelo de OpenAI por defecto pasa a `gpt-5-search-api`. OpenAI retiró
+  `gpt-4o-search-preview` (responde HTTP 404), así que la medición en ChatGPT fallaba. Las
+  mediciones de antes y después del cambio no son comparables. Si definiste `GEO_OPENAI_MODEL`
+  con el modelo retirado, actualízalo.
+
 ## [0.2.2] — 2026-10-05
 
 ### Fixed

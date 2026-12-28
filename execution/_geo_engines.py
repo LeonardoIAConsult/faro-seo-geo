@@ -108,7 +108,9 @@ def openai(query, model=None):
         return None  # sin key -> motor apagado, el orquestador lo salta
     import requests
     # Chat Completions con modelo de busqueda web + web_search_options (via documentada).
-    model = model or os.environ.get("GEO_OPENAI_MODEL", "gpt-4o-search-preview")
+    # 2026-12-28: gpt-5-search-api reemplaza a gpt-4o-search-preview, retirado (HTTP 404 desde al menos el 30-nov).
+    # CAMBIO DE INSTRUMENTO: la serie OpenAI antes/despues del cambio no es comparable.
+    model = model or os.environ.get("GEO_OPENAI_MODEL", "gpt-5-search-api")
     r = requests.post(
         "https://api.openai.com/v1/chat/completions",
         headers={"Authorization": f"Bearer {key}"},
