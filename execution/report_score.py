@@ -56,7 +56,7 @@ def compute(onpage, tech=None, func=None, schema=None, geo=None):
         comp["schema"] = _clamp(100 - (inv * 20 + miss * 5))
         metrics.update(schema_invalido=inv, schema_faltantes=miss)
 
-    if geo:
+    if geo and geo.get("medidas", 1):  # corrida sin ninguna medicion: no puntua como tasa 0
         q = geo.get("queries", 0) or 0
         comp["geo"] = _clamp((geo.get("tasa_citacion", 0) or 0) * 100)
         metrics.update(geo_citado=geo.get("citado", 0), geo_queries=q)

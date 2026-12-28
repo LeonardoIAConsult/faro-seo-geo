@@ -189,6 +189,14 @@ def test_hollow_geo_sin_motor_e_indice_todo_fallido():
                               {"inspeccionadas_esta_corrida": 40, "errores": 3}) == []
 
 
+def test_motor_geo_caido_en_todas_las_preguntas_alarma():
+    det = [{"por_motor": {"gemini": "ausente", "openai": "error: 404"}},
+           {"por_motor": {"gemini": "error: 429", "openai": "error: 404"}}]
+    f = hc.hollow_findings({"engines": ["gemini"], "detalle": det}, None)
+    assert [x["sev"] for x in f] == ["ROJO"]          # gemini fallo solo una: no alarma
+    assert "openai" in f[0]["msg"] and "2 preguntas" in f[0]["msg"]
+
+
 def test_main_cablea_edad_y_tokens(tmp_path, monkeypatch):
     # Sin este cableado las funciones de arriba existen y nadie las llama (paso 28-sep).
     import os

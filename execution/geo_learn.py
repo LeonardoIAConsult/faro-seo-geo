@@ -40,6 +40,18 @@ def _status_val(s):
     return 0
 
 
+def _sin_dato(r):
+    """Pregunta que ningun motor respondio. Los snapshots viejos la guardaban como "ausente"."""
+    pm = r.get("por_motor") or {}
+    return r["status"] == "sin dato" or bool(pm) and all(v.startswith("error") for v in pm.values())
+
+
+def _hueco(s):
+    """Corrida entera sin medir: su tasa 0 no es una caida."""
+    det = s.get("detalle") or []
+    return bool(det) and all(_sin_dato(r) for r in det)
+
+
 def main():
     if not HIST.exists():
         print("Sin geo-citation-history.json — corre geo_citation.py primero.")
@@ -48,6 +60,10 @@ def main():
     if not snaps:
         print("Historial vacío.")
         return 1
+    if _hueco(snaps[-1]):
+        print("La ultima corrida no midio nada (ningun motor respondio): no hay nada que aprender.")
+        return 1
+    snaps = [s for s in snaps if not _hueco(s)]
     last = snaps[-1]
     dates = [s["date"] for s in snaps]
 
@@ -55,7 +71,8 @@ def main():
     traj = {}
     for s in snaps:
         for r in s.get("detalle", []):
-            traj.setdefault(r["query"], {})[s["date"]] = r["status"]
+            if not _sin_dato(r):
+                traj.setdefault(r["query"], {})[s["date"]] = r["status"]
     ganadas, perdidas, huecos, estables = [], [], [], []
     for q, byd in traj.items():
         seq = [byd.get(d) for d in dates if d in byd]
@@ -86,7 +103,7 @@ def main():
     # huecos actuales (ausente en la última corrida) con su competidor a estudiar
     ausentes = []
     for r in last.get("detalle", []):
-        if r["status"] == "ausente":
+        if r["status"] == "ausente" and not _sin_dato(r):
             rival = r["competidores"][0] if r.get("competidores") else None
             ausentes.append({"query": r["query"], "rival": rival})
 

@@ -226,8 +226,11 @@ def main():
     if geo:
         engs = ", ".join(geo.get("engines", [])) or geo.get("model", "gemini")
         L.append(f"\n- Medido en **{engs}** con búsqueda web ({geo['queries']} preguntas del nicho + GSC)")
-        L.append(f"- **Citado (alguna IA): {geo['citado']}/{geo['queries']}** · Mencionado: "
-                 f"{geo['mencionado']}/{geo['queries']} · Tasa: **{geo['tasa_citacion']}**")
+        med = geo.get("medidas", geo["queries"])
+        L.append(f"- **Citado (alguna IA): {geo['citado']}/{med}** · Mencionado: "
+                 f"{geo['mencionado']}/{med} · Tasa: **{geo['tasa_citacion'] if med else 'sin dato'}**")
+        if med < geo["queries"]:
+            L.append(f"- ⚠️ Sin dato en {geo['queries'] - med} preguntas: ningún motor respondió (fuera de la tasa)")
         pm = geo.get("por_motor", {})
         if len(pm) > 1:
             L.append("- Por motor: " + " · ".join(

@@ -179,6 +179,15 @@ def hollow_findings(geo, index):
     out = []
     if geo is not None and not geo.get("engines"):
         out.append({"sev": "ROJO", "msg": "Citacion IA (GEO): la ultima corrida no midio con ningun motor"})
+    elif geo:
+        por = {}
+        for r in geo.get("detalle") or []:
+            for motor, st in (r.get("por_motor") or {}).items():
+                por.setdefault(motor, []).append(str(st).startswith("error"))
+        for motor, fallos in sorted(por.items()):
+            if all(fallos):
+                out.append({"sev": "ROJO", "msg": f"Citacion IA (GEO): el motor {motor} fallo en las "
+                                                  f"{len(fallos)} preguntas de la ultima corrida"})
     if index:
         n, err = index.get("inspeccionadas_esta_corrida") or 0, index.get("errores") or 0
         if n and err >= n:

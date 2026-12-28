@@ -55,6 +55,7 @@ def evaluate(text, sources):
     return status, competitors
 
 
+SIN_DATO = "sin dato"  # ningun motor respondio esa pregunta: no es "ausente", no se midio
 _RANK = {"CITADO (fuente)": 2, "mencionado (texto)": 1, "ausente": 0}
 
 
@@ -123,7 +124,7 @@ def main():
             sources_all += res["sources"]
             comps_all += comps
         real_statuses = [s for s in per_eng_status.values() if s in _RANK]
-        qstatus = best(real_statuses)
+        qstatus = best(real_statuses) if real_statuses else SIN_DATO
         for c in set(comps_all):
             comp_counter[c] = comp_counter.get(c, 0) + 1
         detalle.append({"query": q, "status": qstatus, "por_motor": per_eng_status,
@@ -135,6 +136,7 @@ def main():
     n = len(queries)
     citado = sum(1 for r in detalle if r["status"].startswith("CITADO"))
     mencionado = sum(1 for r in detalle if "mencionado" in r["status"])
+    medidas = sum(1 for r in detalle if r["status"] != SIN_DATO)
     top_comp = sorted(comp_counter.items(), key=lambda x: x[1], reverse=True)[:12]
     por_motor = {name: {**v, "tasa": round(v["citado"] / v["queries"], 2) if v["queries"] else 0}
                  for name, v in per_engine.items() if name in engines_run}
@@ -142,8 +144,8 @@ def main():
     today = date.today().isoformat()
     snap = {"date": today, "engines": engines_run,
             "model": (model or _geo_engines.modelo_gemini()),  # el que se USO, no el del config
-            "queries": n, "citado": citado, "mencionado": mencionado,
-            "tasa_citacion": round(citado / n, 2) if n else 0,
+            "queries": n, "medidas": medidas, "citado": citado, "mencionado": mencionado,
+            "tasa_citacion": round(citado / medidas, 2) if medidas else 0,
             "por_motor": por_motor,
             "top_competidores": [{"dominio": d, "apariciones": c} for d, c in top_comp],
             "detalle": detalle}
@@ -167,7 +169,9 @@ def main():
               "(Gemini, gratis) — y opcional OPENAI_API_KEY / PERPLEXITY_API_KEY.")
         return 1
     print(f"\n== GEO citación {today} · motores: {', '.join(engines_run)} ==")
-    print(f"  Citado (alguna IA): {citado}/{n}  |  Mencionado: {mencionado}/{n}  "
+    if medidas < n:
+        print(f"  Sin dato: {n - medidas} de {n} preguntas (ningun motor respondio; fuera de la tasa)")
+    print(f"  Citado (alguna IA): {citado}/{medidas}  |  Mencionado: {mencionado}/{medidas}  "
           f"|  Tasa: {snap['tasa_citacion']}")
     for name, v in por_motor.items():
         print(f"    · {name}: citado {v['citado']}/{v['queries']} (tasa {v['tasa']})")

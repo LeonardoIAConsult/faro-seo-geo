@@ -3,6 +3,17 @@
 Todos los cambios notables de Faro SEO·GEO. Formato basado en
 [Keep a Changelog](https://keepachangelog.com/es/1.1.0/).
 
+## [0.2.5] — 2026-12-28
+
+### Fixed
+- **GEO:** una pregunta que ningún motor respondió queda como «sin dato» y sale de la tasa de citación.
+  Antes contaba como «ausente» y bajaba la tasa. `geo_learn.py` y el informe la tratan igual, y una
+  corrida sin ninguna medición ya no puntúa como 0 en la nota de salud.
+
+### Added
+- **Salud:** `health_check.py` da la alarma si un motor de IA falla en todas las preguntas de la última
+  corrida, aunque otro motor haya respondido.
+
 ## [0.2.4] — 2026-12-28
 
 ### Fixed

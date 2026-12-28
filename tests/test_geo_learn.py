@@ -57,3 +57,45 @@ def test_learnings_accumulates(tmp_path, monkeypatch):
     gl.main()
     n2 = (tmp_path / "l.md").read_text(encoding="utf-8").count("corrida de aprendizaje")
     assert n2 == n1 + 1   # cada corrida agrega una observación (se acumula)
+
+
+def _correr(tmp_path, monkeypatch, snaps):
+    h = tmp_path / "h.json"
+    h.write_text(json.dumps({"snapshots": snaps}), encoding="utf-8")
+    monkeypatch.setattr(gl, "HIST", h)
+    monkeypatch.setattr(gl, "LEARN", tmp_path / "l.md")
+    monkeypatch.setattr(gl, "ACTIONS", tmp_path / "a.json")
+    return gl.main()
+
+
+def _corrida(fecha, tasa, status, motor):
+    return {"date": fecha, "tasa_citacion": tasa, "engines": ["gemini"], "queries": 1,
+            "detalle": [{"query": "A", "status": status, "por_motor": {"gemini": motor}}]}
+
+
+CITADA = "CITADO (fuente)"
+
+
+def test_corrida_vieja_sin_medir_no_mueve_la_tendencia(tmp_path, monkeypatch):
+    # asi quedo guardada una caida total antes de existir "sin dato"
+    assert _correr(tmp_path, monkeypatch, [
+        _corrida("2026-01-01", 1.0, CITADA, CITADA),
+        _corrida("2026-01-08", 0.0, "ausente", "error: 429"),
+        _corrida("2026-01-15", 1.0, CITADA, CITADA)]) == 0
+    act = json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))
+    assert act["tendencia"] == 0
+
+
+def test_pregunta_sin_dato_no_es_cita_perdida(tmp_path, monkeypatch):
+    ult = _corrida("2026-01-08", 1.0, "sin dato", "error: 429")
+    ult["detalle"].append({"query": "B", "status": CITADA, "por_motor": {"gemini": CITADA}})
+    assert _correr(tmp_path, monkeypatch, [_corrida("2026-01-01", 1.0, CITADA, CITADA), ult]) == 0
+    act = json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))
+    assert act["objetivos"] == []
+
+
+def test_ultima_corrida_sin_medir_no_escribe_aprendizaje(tmp_path, monkeypatch):
+    assert _correr(tmp_path, monkeypatch, [
+        _corrida("2026-01-01", 1.0, CITADA, CITADA),
+        _corrida("2026-01-08", 0.0, "sin dato", "error: 429")]) == 1
+    assert not (tmp_path / "l.md").exists() and not (tmp_path / "a.json").exists()

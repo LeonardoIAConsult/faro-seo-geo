@@ -84,3 +84,10 @@ def test_render_diff_arrows():
     assert "83/100" in md
     assert "vs 2026-07-21" in md
     assert "HIGH" in md
+
+
+def test_geo_sin_medir_no_puntua_como_cero():
+    hueco = {"queries": 10, "medidas": 0, "citado": 0, "tasa_citacion": 0}
+    r = rs.compute(ONPAGE, TECH_CLEAN, FUNC_CLEAN, SCHEMA_OK, geo=hueco)
+    assert "geo" not in r["componentes"]
+    assert "geo" in rs.compute(ONPAGE, TECH_CLEAN, FUNC_CLEAN, SCHEMA_OK, geo=GEO)["componentes"]

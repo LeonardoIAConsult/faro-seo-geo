@@ -83,3 +83,21 @@ def test_motor_sin_key_no_da_aviso(monkeypatch, tmp_path, capsys):
     motores = {"gemini": _motor_ok, "openai": lambda q: None}
     assert _correr_main(monkeypatch, tmp_path, motores) == 0
     assert "AVISO" not in capsys.readouterr().out
+
+
+def _snap(tmp_path):
+    import json
+    return json.loads((tmp_path / "geo_citation.json").read_text(encoding="utf-8"))
+
+
+def test_pregunta_sin_ningun_motor_no_cuenta_como_ausente(monkeypatch, tmp_path, capsys):
+    def a_medias(q, model=None):
+        if q == "q2":
+            raise RuntimeError("caido")
+        return {"answer": "r", "sources": ["acme-test.com"]}
+
+    _correr_main(monkeypatch, tmp_path, {"gemini": a_medias})
+    s = _snap(tmp_path)
+    assert [r["status"] for r in s["detalle"]] == ["CITADO (fuente)", "sin dato"]
+    assert (s["queries"], s["medidas"], s["tasa_citacion"]) == (2, 1, 1.0)
+    assert "Sin dato: 1 de 2" in capsys.readouterr().out
