@@ -96,7 +96,7 @@ def main():
     # ¿qué motores están disponibles? (los que no tienen key devuelven None y se saltan)
     detalle, comp_counter = [], {}
     engines_run = set()
-    fallos = {}  # motor -> [veces, ultimo error]
+    fallos = {}  # motor -> {motivo: veces}
     per_engine = {name: {"citado": 0, "mencionado": 0, "queries": 0} for name in ENGINES}
 
     for q in queries:
@@ -110,7 +110,8 @@ def main():
                 # Solo tipo y codigo HTTP: el texto del error puede traer la URL con la key.
                 http = getattr(getattr(e, "response", None), "status_code", None)
                 motivo = type(e).__name__ + (f" HTTP {http}" if http else "")
-                fallos[name] = [fallos.get(name, [0])[0] + 1, motivo]
+                por_motivo = fallos.setdefault(name, {})
+                por_motivo[motivo] = por_motivo.get(motivo, 0) + 1
             if not res:
                 continue
             engines_run.add(name)
@@ -144,6 +145,8 @@ def main():
     today = date.today().isoformat()
     snap = {"date": today, "engines": engines_run,
             "model": (model or _geo_engines.modelo_gemini()),  # el que se USO, no el del config
+            "modelos": {name: (model if model and name == "gemini" else _geo_engines.MODELOS[name]())
+                        for name in engines_run if name in _geo_engines.MODELOS},
             "queries": n, "medidas": medidas, "citado": citado, "mencionado": mencionado,
             "tasa_citacion": round(citado / medidas, 2) if medidas else 0,
             "por_motor": por_motor,
@@ -160,10 +163,15 @@ def main():
     HIST.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
     (TMP / "geo_citation.json").write_text(json.dumps(snap, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    for name, (veces, motivo) in sorted(fallos.items()):
-        print(f"\nAVISO: el motor {name} fallo en {veces} de {n} preguntas ({motivo}). "
+    for name, por_motivo in sorted(fallos.items()):
+        causas = ", ".join(m if len(por_motivo) == 1 else f"{m} x{v}" for m, v in por_motivo.items())
+        print(f"\nAVISO: el motor {name} fallo en {sum(por_motivo.values())} de {n} preguntas ({causas}). "
               "Esas preguntas NO cuentan en su tasa.")
 
+    if not engines_run and fallos:
+        print("\nERROR: ningún motor GEO respondió, aunque hay key configurada. Revisa los avisos de "
+              "arriba (cuota, permisos de la key, modelo retirado o red).")
+        return 1
     if not engines_run:
         print("\nERROR: ningún motor GEO disponible. Pon GOOGLE_GENERATIVE_AI_API_KEY "
               "(Gemini, gratis) — y opcional OPENAI_API_KEY / PERPLEXITY_API_KEY.")

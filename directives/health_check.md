@@ -22,7 +22,11 @@ Las rutinas semanales (`rank_track`, `backlink_track`, `geo_citation`, `youtube_
    - **ROJO (algo roto AHORA, alarma siempre):** HIGH>0 · formulario roto · schema JSON-LD
      inválido · enlace interno roto · conflicto de canónica (Google ignora tu `canonical`).
    - **REGRESIÓN (cayó vs anterior):** Salud SEO baja ≥ `health.score_drop_alarm` (config, def 3) ·
-     citación IA (GEO) baja · backlinks bajan.
+     citación IA (GEO) baja · backlinks bajan. Dos excepciones para no comparar peras con manzanas:
+     si un componente faltó en una de las dos corridas, la nota se compara solo con los medidos en
+     ambas; y la citación se compara por tasa, contra la última corrida que sí la midió (el aviso
+     dice su fecha).
+   - **ROJO por motor de IA caído:** un motor que falla en más de la mitad de las preguntas.
 4. **Veredicto:** DEGRADADO si hay ROJO/REGRESIÓN, si no SANO. Escribe `health-status.md`.
 5. Si DEGRADADO → **alarma Telegram** (mismo bot del Brain: `TELEGRAM_BOT_TOKEN`/`CHAT_ID` de
    env o `TOOLS/flujo2-reunion/.secrets.env`). Exit code 1 (degradado) / 0 (sano) / 2 (no pudo correr).

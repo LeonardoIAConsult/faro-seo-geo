@@ -116,9 +116,11 @@ def evaluate(cur, prev, index=None, bl_cur=None, bl_prev=None, score_drop=3, geo
         if s - ps <= -score_drop:
             out.append({"sev": "REGRESION", "msg": f"Salud SEO cayó {ps}→{s} ({s - ps})"})
         # Si la anterior no midio citacion (cayeron todos los motores), se compara con la ultima que si.
-        gm = pm if "geo_citado" in pm else (geo_prev or {}).get("metricas", {})
+        ref = prev if "geo_citado" in pm else (geo_prev or {})
+        gm = ref.get("metricas", {})
         if citation_dropped(m, gm):
-            out.append({"sev": "REGRESION", "msg": f"Citación IA (GEO) bajó {gm['geo_citado']}→{m['geo_citado']}"})
+            out.append({"sev": "REGRESION", "msg": f"Citación IA (GEO) bajó {gm['geo_citado']}→{m['geo_citado']} "
+                                                    f"(comparado con {ref.get('date')})"})
 
     if bl_cur is not None and bl_prev is not None:
         c, p = bl_cur.get("total_backlinks", 0), bl_prev.get("total_backlinks", 0)
@@ -214,9 +216,11 @@ def hollow_findings(geo, index):
             for motor, st in (r.get("por_motor") or {}).items():
                 por.setdefault(motor, []).append(str(st).startswith("error"))
         for motor, fallos in sorted(por.items()):
-            if all(fallos):
-                out.append({"sev": "ROJO", "msg": f"Citacion IA (GEO): el motor {motor} fallo en las "
-                                                  f"{len(fallos)} preguntas de la ultima corrida"})
+            # Mas de la mitad: con tan pocas preguntas medidas la tasa ya no dice nada
+            # (4/15 -> 1/2 "sube"), asi que citation_dropped no puede ver la caida.
+            if sum(fallos) * 2 > len(fallos):
+                out.append({"sev": "ROJO", "msg": f"Citacion IA (GEO): el motor {motor} fallo en "
+                                                  f"{sum(fallos)} de {len(fallos)} preguntas de la ultima corrida"})
     if index:
         n, err = index.get("inspeccionadas_esta_corrida") or 0, index.get("errores") or 0
         if n and err >= n:
@@ -278,8 +282,12 @@ def render_board(cur, prev, findings, v):
         sc = cur.get("score", "?")
         line = f"- Salud SEO: **{sc}/100**"
         if prev:
-            dd = cur.get("score", 0) - prev.get("score", 0)
-            line += f" ({'+' if dd >= 0 else ''}{dd} vs {prev.get('date')})"
+            s, ps = comparable_scores(cur, prev)  # la misma comparacion que usa el aviso
+            dd = s - ps
+            line += f" ({'+' if dd >= 0 else ''}{dd} vs {prev.get('date')}"
+            if set(cur.get("componentes") or {}) != set(prev.get("componentes") or {}):
+                line += ", solo componentes medidos en ambas"
+            line += ")"
         L.append(line)
         m = cur.get("metricas", {})
         L.append(f"- HIGH {m.get('high', 0)} · forms rotos {m.get('forms_rotos', 0)} · "

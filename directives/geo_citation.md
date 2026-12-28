@@ -8,6 +8,7 @@ Saber si la IA (ChatGPT/Gemini/Perplexity, vía AI Overviews) **de hecho cita** 
 - **CITADO (fuente):** el dominio del dueño es una de las URLs que el modelo usó → señal GEO real y fuerte.
 - **mencionado (texto):** aparece en la respuesta pero no como fuente citada → señal débil.
 - **ausente:** no aparece → el competidor se lleva ese cliente.
+- **sin dato:** ningún motor respondió esa pregunta. No es "ausente": queda fuera de la tasa.
 
 Además captura **qué dominios dominan** cada pregunta = inteligencia de competencia GEO.
 

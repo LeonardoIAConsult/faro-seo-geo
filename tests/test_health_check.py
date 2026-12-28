@@ -113,9 +113,10 @@ def _avisos(hist):
 
 
 def test_citacion_que_baja_a_traves_de_una_caida_total_si_avisa():
-    assert _avisos(_hist_geo(9, None, None, 2)) == ["Citación IA (GEO) bajó 9→2"]
+    assert _avisos(_hist_geo(9, None, None, 2)) == ["Citación IA (GEO) bajó 9→2 (comparado con 2026-07-30)"]
     assert _avisos(_hist_geo(9, None, None, 2, 2)) == []     # un solo aviso, no uno diario
     assert _avisos(_hist_geo(2, None, 4)) == []              # vuelve mejor
+    assert _avisos(_hist_geo(9, 2, None, 2)) == []           # contra la ULTIMA medida, no la mejor
     assert _avisos(_hist_geo(9, None)) == []                 # sin dato hoy: no se compara
     assert _avisos(_hist_geo(None, 4)) == []                 # nunca se habia medido
 
@@ -260,6 +261,21 @@ def test_motor_geo_caido_en_todas_las_preguntas_alarma():
     f = hc.hollow_findings({"engines": ["gemini"], "detalle": det}, None)
     assert [x["sev"] for x in f] == ["ROJO"]          # gemini fallo solo una: no alarma
     assert "openai" in f[0]["msg"] and "2 preguntas" in f[0]["msg"]
+
+
+def test_motor_geo_que_falla_en_la_mayoria_alarma():
+    def det(malas):
+        return [{"por_motor": {"openai": "error: 429" if i < malas else "ausente"}} for i in range(15)]
+    f = hc.hollow_findings({"engines": ["openai"], "detalle": det(14)}, None)
+    assert [x["sev"] for x in f] == ["ROJO"] and "14 de 15" in f[0]["msg"]
+    assert hc.hollow_findings({"engines": ["openai"], "detalle": det(7)}, None) == []
+
+
+def test_tablero_usa_la_misma_comparacion_que_el_aviso():
+    cur, prev = _con_comp(45, geo=27), _con_comp(45)
+    md = hc.render_board(cur, prev, [], "SANO")
+    assert "(+0 vs 2026-07-30, solo componentes medidos en ambas)" in md
+    assert "(-1 vs 2026-07-30)" in hc.render_board(_snap(84), _snap(85), [], "SANO")
 
 
 def test_main_cablea_edad_y_tokens(tmp_path, monkeypatch):

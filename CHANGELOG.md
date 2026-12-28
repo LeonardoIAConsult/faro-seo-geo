@@ -3,6 +3,21 @@
 Todos los cambios notables de Faro SEO·GEO. Formato basado en
 [Keep a Changelog](https://keepachangelog.com/es/1.1.0/).
 
+## [0.2.8] — 2026-12-28
+
+### Added
+- **Citación:** el historial guarda el modelo de cada motor (`modelos`), no solo el de Gemini. Sirve para
+  saber desde cuándo dos corridas dejan de ser comparables.
+
+### Changed
+- **Salud:** alarma si un motor falla en más de la mitad de las preguntas. Antes solo avisaba si fallaba en todas.
+- **Salud:** el aviso de citación dice contra qué fecha compara, y el tablero usa la misma comparación de
+  nota que el aviso.
+
+### Fixed
+- **Citación:** si todos los motores fallan teniendo key, el mensaje ya no pide poner la key. Si un motor
+  falla por varias causas, se muestran todas.
+
 ## [0.2.7] — 2026-12-28
 
 ### Fixed

@@ -14,7 +14,7 @@ SALTA y reporta solo los motores que de verdad corrieron (honestidad, cierra G4)
 Motores:
   - gemini      GRATIS (GOOGLE_GENERATIVE_AI_API_KEY). Google Search grounding = la
                 misma mecánica de AI Overviews. Siempre activo si hay key.
-  - openai      DE PAGO (OPENAI_API_KEY). web_search de la Responses API. Off sin key.
+  - openai      DE PAGO (OPENAI_API_KEY). Chat Completions con busqueda web. Off sin key.
   - perplexity  DE PAGO (PERPLEXITY_API_KEY). modelos sonar, citations nativas. Off sin key.
 
 Añadir un motor = una función que respete la interfaz + registrarla en ENGINES.
@@ -34,6 +34,18 @@ def modelo_gemini() -> str:
     fichero y registraba lo que dijera faro.config.json, asi que el historico
     de citacion decia un modelo y se habia usado otro."""
     return os.environ.get("GEO_GEMINI_MODEL", "gemini-3.6-flash")
+
+
+def modelo_openai() -> str:
+    return os.environ.get("GEO_OPENAI_MODEL", "gpt-5-search-api")
+
+
+def modelo_perplexity() -> str:
+    return os.environ.get("GEO_PPLX_MODEL", "sonar")
+
+
+# Modelo en uso por motor, para guardarlo en el historial: si cambia, la serie no es comparable.
+MODELOS = {"gemini": modelo_gemini, "openai": modelo_openai, "perplexity": modelo_perplexity}
 
 
 def domain_of(url_or_title: str) -> str:
@@ -110,7 +122,7 @@ def openai(query, model=None):
     # Chat Completions con modelo de busqueda web + web_search_options (via documentada).
     # 2026-12-28: gpt-5-search-api reemplaza a gpt-4o-search-preview, retirado (HTTP 404 desde al menos el 30-nov).
     # CAMBIO DE INSTRUMENTO: la serie OpenAI antes/despues del cambio no es comparable.
-    model = model or os.environ.get("GEO_OPENAI_MODEL", "gpt-5-search-api")
+    model = model or modelo_openai()
     r = requests.post(
         "https://api.openai.com/v1/chat/completions",
         headers={"Authorization": f"Bearer {key}"},
@@ -135,7 +147,7 @@ def perplexity(query, model=None):
     if not key:
         return None
     import requests
-    model = model or os.environ.get("GEO_PPLX_MODEL", "sonar")
+    model = model or modelo_perplexity()
     r = requests.post(
         "https://api.perplexity.ai/chat/completions",
         headers={"Authorization": f"Bearer {key}"},

@@ -99,3 +99,12 @@ def test_ultima_corrida_sin_medir_no_escribe_aprendizaje(tmp_path, monkeypatch):
         _corrida("2026-01-01", 1.0, CITADA, CITADA),
         _corrida("2026-01-08", 0.0, "sin dato", "error: 429")]) == 1
     assert not (tmp_path / "l.md").exists() and not (tmp_path / "a.json").exists()
+
+
+def test_formato_viejo_con_error_no_sale_como_ausente(tmp_path, monkeypatch):
+    # antes de existir "sin dato", una pregunta sin respuesta se guardaba como "ausente"
+    ult = _corrida("2026-01-08", 0.5, "ausente", "error: 429")
+    ult["detalle"].append({"query": "B", "status": "ausente", "por_motor": {"gemini": "ausente"}})
+    assert _correr(tmp_path, monkeypatch, [ult]) == 0
+    act = json.loads((tmp_path / "a.json").read_text(encoding="utf-8"))
+    assert [o["query"] for o in act["objetivos"]] == ["B"]

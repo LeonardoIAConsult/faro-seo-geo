@@ -101,3 +101,57 @@ def test_pregunta_sin_ningun_motor_no_cuenta_como_ausente(monkeypatch, tmp_path,
     assert [r["status"] for r in s["detalle"]] == ["CITADO (fuente)", "sin dato"]
     assert (s["queries"], s["medidas"], s["tasa_citacion"]) == (2, 1, 1.0)
     assert "Sin dato: 1 de 2" in capsys.readouterr().out
+
+
+def test_todos_los_motores_caidos_no_pide_la_key(monkeypatch, tmp_path, capsys):
+    def caido(q, model=None):
+        raise TimeoutError("red") if q == "q1" else ValueError("json")
+
+    assert _correr_main(monkeypatch, tmp_path, {"gemini": caido}) == 1
+    out = capsys.readouterr().out
+    assert "aunque hay key configurada" in out and "Pon GOOGLE" not in out
+    assert "fallo en 2 de 2 preguntas (TimeoutError x1, ValueError x1)" in out
+
+
+def test_historial_guarda_el_modelo_de_cada_motor(monkeypatch, tmp_path):
+    monkeypatch.delenv("GEO_GEMINI_MODEL", raising=False)
+    monkeypatch.setenv("GEO_OPENAI_MODEL", "modelo-x")
+    _correr_main(monkeypatch, tmp_path, {"gemini": _motor_ok, "openai": lambda q: _motor_ok(q)})
+    s = _snap(tmp_path)
+    assert s["modelos"] == {"gemini": ge.modelo_gemini(), "openai": "modelo-x"}
+
+
+def test_openai_modelo_por_defecto_y_por_entorno(monkeypatch):
+    import requests
+    usados = []
+
+    class R:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"choices": [{"message": {"content": "r", "annotations": [
+                {"url_citation": {"url": "https://www.acme-test.com/a"}}]}}]}
+
+    def post(url, **kw):
+        usados.append((url, kw["json"]["model"]))
+        return R()
+
+    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    monkeypatch.delenv("GEO_OPENAI_MODEL", raising=False)
+    assert ge.openai("q")["sources"] == ["acme-test.com"]
+    monkeypatch.setenv("GEO_OPENAI_MODEL", "otro")
+    ge.openai("q")
+    assert [m for _, m in usados] == ["gpt-5-search-api", "otro"]
+    assert all(u.endswith("/v1/chat/completions") for u, _ in usados)
+
+
+def test_informe_geo_distingue_sin_dato():
+    import report_build as rb
+    base = {"engines": ["gemini"], "queries": 3, "citado": 1, "mencionado": 0, "tasa_citacion": 0.5,
+            "top_competidores": [], "detalle": []}
+    txt = "\n".join(rb.geo_lines({**base, "medidas": 2}))
+    assert "1/2" in txt and "Sin dato en 1 preguntas" in txt
+    assert "Sin dato" not in "\n".join(rb.geo_lines(base))            # snapshot viejo, sin "medidas"
+    assert "Tasa: **sin dato**" in "\n".join(rb.geo_lines({**base, "citado": 0, "medidas": 0}))

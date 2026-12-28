@@ -43,6 +43,34 @@ def fresh_note(name):
     return f"  _(datos de hace {int(age)} día{'s' if int(age) != 1 else ''}{warn})_"
 
 
+def geo_lines(geo):
+    """Pura (testeable). Cuerpo de la seccion de citacion GEO del informe."""
+    L = []
+    if geo:
+        engs = ", ".join(geo.get("engines", [])) or geo.get("model", "gemini")
+        L.append(f"\n- Medido en **{engs}** con búsqueda web ({geo['queries']} preguntas del nicho + GSC)")
+        med = geo.get("medidas", geo["queries"])
+        L.append(f"- **Citado (alguna IA): {geo['citado']}/{med}** · Mencionado: "
+                 f"{geo['mencionado']}/{med} · Tasa: **{geo['tasa_citacion'] if med else 'sin dato'}**")
+        if med < geo["queries"]:
+            L.append(f"- ⚠️ Sin dato en {geo['queries'] - med} preguntas: ningún motor respondió (fuera de la tasa)")
+        pm = geo.get("por_motor", {})
+        if len(pm) > 1:
+            L.append("- Por motor: " + " · ".join(
+                f"{k} {v['citado']}/{v['queries']}" for k, v in pm.items()))
+        if geo["top_competidores"]:
+            L.append("- Dominios que dominan tu nicho en la IA (a quién le ganas terreno):")
+            for c in geo["top_competidores"][:8]:
+                L.append(f"  - {c['apariciones']}× {c['dominio']}")
+        aus = [r["query"] for r in geo["detalle"] if r["status"] == "ausente"]
+        if aus:
+            L.append(f"- 🟡 Ausente en {len(aus)} preguntas genéricas (ahí están los clientes): " +
+                     "; ".join(aus[:5]))
+    else:
+        L.append("\n_Pendiente: corre `geo_citation.py` (mide si ChatGPT/Gemini/Perplexity te citan)._")
+    return L
+
+
 def main():
     root = site_dir()
     # deterministas: siempre frescos
@@ -223,28 +251,7 @@ def main():
 
     # GEO: ¿te cita la IA?
     L.append("## 4b. Citación GEO (¿te cita la IA?)" + fresh_note("geo_citation.json"))
-    if geo:
-        engs = ", ".join(geo.get("engines", [])) or geo.get("model", "gemini")
-        L.append(f"\n- Medido en **{engs}** con búsqueda web ({geo['queries']} preguntas del nicho + GSC)")
-        med = geo.get("medidas", geo["queries"])
-        L.append(f"- **Citado (alguna IA): {geo['citado']}/{med}** · Mencionado: "
-                 f"{geo['mencionado']}/{med} · Tasa: **{geo['tasa_citacion'] if med else 'sin dato'}**")
-        if med < geo["queries"]:
-            L.append(f"- ⚠️ Sin dato en {geo['queries'] - med} preguntas: ningún motor respondió (fuera de la tasa)")
-        pm = geo.get("por_motor", {})
-        if len(pm) > 1:
-            L.append("- Por motor: " + " · ".join(
-                f"{k} {v['citado']}/{v['queries']}" for k, v in pm.items()))
-        if geo["top_competidores"]:
-            L.append("- Dominios que dominan tu nicho en la IA (a quién le ganas terreno):")
-            for c in geo["top_competidores"][:8]:
-                L.append(f"  - {c['apariciones']}× {c['dominio']}")
-        aus = [r["query"] for r in geo["detalle"] if r["status"] == "ausente"]
-        if aus:
-            L.append(f"- 🟡 Ausente en {len(aus)} preguntas genéricas (ahí están los clientes): " +
-                     "; ".join(aus[:5]))
-    else:
-        L.append("\n_Pendiente: corre `geo_citation.py` (mide si ChatGPT/Gemini/Perplexity te citan)._")
+    L += geo_lines(geo)
     L.append("")
 
     # Comportamiento real: GSC/GEO dicen qué te busca; GA4 dice qué hacen al llegar.
