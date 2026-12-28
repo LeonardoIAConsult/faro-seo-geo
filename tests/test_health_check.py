@@ -102,6 +102,38 @@ def test_citacion_compara_tasa_y_no_solo_conteo():
     assert not hc.citation_dropped({"geo_citado": 3, "geo_medidas": 8}, {"geo_citado": 4, "geo_queries": 15})
 
 
+def _hist_geo(*citas):
+    """Una corrida por valor; None = ese dia no se midio citacion."""
+    return {"snapshots": [_snap(85, high=0, **({} if c is None else {"geo_citado": c, "geo_medidas": 15}))
+                          for c in citas]}
+
+
+def _avisos(hist):
+    return [x["msg"] for x in hc.evaluate(*hc.last_two(hist), geo_prev=hc.last_geo(hist))]
+
+
+def test_citacion_que_baja_a_traves_de_una_caida_total_si_avisa():
+    assert _avisos(_hist_geo(9, None, None, 2)) == ["Citación IA (GEO) bajó 9→2"]
+    assert _avisos(_hist_geo(9, None, None, 2, 2)) == []     # un solo aviso, no uno diario
+    assert _avisos(_hist_geo(2, None, 4)) == []              # vuelve mejor
+    assert _avisos(_hist_geo(9, None)) == []                 # sin dato hoy: no se compara
+    assert _avisos(_hist_geo(None, 4)) == []                 # nunca se habia medido
+
+
+def test_main_compara_citacion_con_la_ultima_medida(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(hc, "TMP", tmp_path)
+    monkeypatch.setattr(hc, "HEALTH_MD", tmp_path / "hs.md")
+    monkeypatch.setattr(hc, "REPORT_HIST", tmp_path / "rh.json")
+    monkeypatch.setattr(hc, "BACKLINK_HIST", tmp_path / "bh.json")
+    (tmp_path / "rh.json").write_text(json.dumps(_hist_geo(9, None, 2)), encoding="utf-8")
+    enviados = []
+    monkeypatch.setattr(hc, "send_telegram", lambda m: enviados.append(m))
+    monkeypatch.setattr(sys, "argv", ["health_check.py", "--no-build", "--no-tokens"])
+    assert hc.main() == 1
+    assert "bajó 9→2" in enviados[0]
+
+
 def test_evaluate_conflicto_canonica():
     cur = _snap(85, high=0)
     index = {"conflictos_canonical": [{"url": "/a"}, {"url": "/b"}]}

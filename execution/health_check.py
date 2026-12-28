@@ -60,6 +60,12 @@ def last_two(hist):
     return cur, prev
 
 
+def last_geo(hist):
+    """Pura (testeable). Ultima corrida anterior a la actual que SI midio citacion (o None)."""
+    snaps = (hist or {}).get("snapshots", [])[:-1]
+    return next((s for s in reversed(snaps) if "geo_citado" in s.get("metricas", {})), None)
+
+
 def comparable_scores(cur, prev):
     """Pura (testeable). (nota actual, nota previa) sobre los componentes medidos en AMBAS corridas.
     Si uno falta (p. ej. GEO sin ningun motor) su peso se reparte y la nota sube: compararlas
@@ -81,7 +87,7 @@ def citation_dropped(m, pm):
     return c * pn < p * n if n and pn else True
 
 
-def evaluate(cur, prev, index=None, bl_cur=None, bl_prev=None, score_drop=3):
+def evaluate(cur, prev, index=None, bl_cur=None, bl_prev=None, score_drop=3, geo_prev=None):
     """Pura (testeable). Lista de findings {sev, msg}.
     sev: 'ROJO' (algo roto AHORA) · 'REGRESION' (cayó vs anterior)."""
     out = []
@@ -109,8 +115,10 @@ def evaluate(cur, prev, index=None, bl_cur=None, bl_prev=None, score_drop=3):
         s, ps = comparable_scores(cur, prev)
         if s - ps <= -score_drop:
             out.append({"sev": "REGRESION", "msg": f"Salud SEO cayó {ps}→{s} ({s - ps})"})
-        if citation_dropped(m, pm):
-            out.append({"sev": "REGRESION", "msg": f"Citación IA (GEO) bajó {pm['geo_citado']}→{m['geo_citado']}"})
+        # Si la anterior no midio citacion (cayeron todos los motores), se compara con la ultima que si.
+        gm = pm if "geo_citado" in pm else (geo_prev or {}).get("metricas", {})
+        if citation_dropped(m, gm):
+            out.append({"sev": "REGRESION", "msg": f"Citación IA (GEO) bajó {gm['geo_citado']}→{m['geo_citado']}"})
 
     if bl_cur is not None and bl_prev is not None:
         c, p = bl_cur.get("total_backlinks", 0), bl_prev.get("total_backlinks", 0)
@@ -362,10 +370,11 @@ def main():
             print(msg)
             return 2
 
-    cur, prev = last_two(_load(REPORT_HIST))
+    hist = _load(REPORT_HIST)
+    cur, prev = last_two(hist)
     index = _load(TMP / "index_inspect.json")
     bl_cur, bl_prev = last_two(_load(BACKLINK_HIST))
-    findings = evaluate(cur, prev, index, bl_cur, bl_prev, score_drop)
+    findings = evaluate(cur, prev, index, bl_cur, bl_prev, score_drop, last_geo(hist))
     findings += stale_findings(data_ages(), int(cfg("health.max_data_age_days", 9)))
     findings += hollow_findings(_load(TMP / "geo_citation.json"), index)
     if "--no-build" not in sys.argv:  # solo en la corrida real, que audita desde el disco

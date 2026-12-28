@@ -3,6 +3,12 @@
 Todos los cambios notables de Faro SEO·GEO. Formato basado en
 [Keep a Changelog](https://keepachangelog.com/es/1.1.0/).
 
+## [0.2.7] — 2026-12-28
+
+### Fixed
+- **Salud:** si la citación por IA baja mientras todos los motores están caídos, `health_check.py` avisa
+  cuando vuelven. Compara con la última corrida que sí midió, no con la que quedó sin dato.
+
 ## [0.2.6] — 2026-12-28
 
 ### Fixed
