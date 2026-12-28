@@ -34,6 +34,7 @@ from datetime import date
 from pathlib import Path
 
 from _common import ROOT, TMP, cfg, site_dir
+from report_score import WEIGHTS, weighted
 
 HEALTH_MD = ROOT / "health-status.md"
 REPORT_HIST = ROOT / "report-history.json"
@@ -57,6 +58,27 @@ def last_two(hist):
     cur = snaps[-1] if snaps else None
     prev = snaps[-2] if len(snaps) >= 2 else None
     return cur, prev
+
+
+def comparable_scores(cur, prev):
+    """Pura (testeable). (nota actual, nota previa) sobre los componentes medidos en AMBAS corridas.
+    Si uno falta (p. ej. GEO sin ningun motor) su peso se reparte y la nota sube: compararlas
+    tal cual da una caida falsa el dia que el dato vuelve."""
+    c, p = cur.get("componentes") or {}, prev.get("componentes") or {}
+    if c and p and set(c) != set(p):
+        comunes = [k for k in c if k in p and k in WEIGHTS]
+        return weighted({k: c[k] for k in comunes}), weighted({k: p[k] for k in comunes})
+    return cur.get("score", 0), prev.get("score", 0)
+
+
+def citation_dropped(m, pm):
+    """Pura (testeable). True si bajan las citas Y la tasa sobre preguntas medidas: con menos
+    preguntas medidas, menos citas no es una caida. Sin denominador, decide el conteo."""
+    c, p = m.get("geo_citado"), pm.get("geo_citado")
+    if c is None or p is None or c >= p:
+        return False
+    n, pn = (x.get("geo_medidas", x.get("geo_queries")) for x in (m, pm))
+    return c * pn < p * n if n and pn else True
 
 
 def evaluate(cur, prev, index=None, bl_cur=None, bl_prev=None, score_drop=3):
@@ -84,12 +106,11 @@ def evaluate(cur, prev, index=None, bl_cur=None, bl_prev=None, score_drop=3):
     # --- REGRESION vs anterior ---
     if prev:
         pm = prev.get("metricas", {})
-        d = cur.get("score", 0) - prev.get("score", 0)
-        if d <= -score_drop:
-            out.append({"sev": "REGRESION", "msg": f"Salud SEO cayó {prev.get('score')}→{cur.get('score')} ({d})"})
-        gc, pgc = m.get("geo_citado"), pm.get("geo_citado")
-        if gc is not None and pgc is not None and gc < pgc:
-            out.append({"sev": "REGRESION", "msg": f"Citación IA (GEO) bajó {pgc}→{gc}"})
+        s, ps = comparable_scores(cur, prev)
+        if s - ps <= -score_drop:
+            out.append({"sev": "REGRESION", "msg": f"Salud SEO cayó {ps}→{s} ({s - ps})"})
+        if citation_dropped(m, pm):
+            out.append({"sev": "REGRESION", "msg": f"Citación IA (GEO) bajó {pm['geo_citado']}→{m['geo_citado']}"})
 
     if bl_cur is not None and bl_prev is not None:
         c, p = bl_cur.get("total_backlinks", 0), bl_prev.get("total_backlinks", 0)

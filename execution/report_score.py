@@ -31,6 +31,12 @@ def _forms_ko(func):
     return sum(1 for x in func.get("forms", []) if x.get("ok") is False)
 
 
+def weighted(comp):
+    """Nota 0-100 de los componentes dados, con los pesos repartidos entre ellos."""
+    total_w = sum(WEIGHTS[k] for k in comp)
+    return _clamp(sum(comp[k] * WEIGHTS[k] for k in comp) / total_w) if total_w else 0
+
+
 def compute(onpage, tech=None, func=None, schema=None, geo=None):
     """Devuelve {score, componentes{...}, metricas{...}}. Los componentes ausentes
     (None) se omiten del promedio ponderado (no penalizan)."""
@@ -59,7 +65,7 @@ def compute(onpage, tech=None, func=None, schema=None, geo=None):
     if geo and geo.get("medidas", 1):  # corrida sin ninguna medicion: no puntua como tasa 0
         q = geo.get("queries", 0) or 0
         comp["geo"] = _clamp((geo.get("tasa_citacion", 0) or 0) * 100)
-        metrics.update(geo_citado=geo.get("citado", 0), geo_queries=q)
+        metrics.update(geo_citado=geo.get("citado", 0), geo_queries=q, geo_medidas=geo.get("medidas", q))
 
     # solo páginas públicas: las noindex (plantillas/legales) no son contenido a rankear
     pages = [p for p in onpage.get("pages", [])
@@ -71,9 +77,7 @@ def compute(onpage, tech=None, func=None, schema=None, geo=None):
     comp["contenido"] = _clamp(100 - ((thin + noschema + noalt) / (n * 3)) * 100)
     metrics.update(paginas=n, thin=thin, sin_schema=noschema, con_img_sin_alt=noalt)
 
-    total_w = sum(WEIGHTS[k] for k in comp)
-    score = _clamp(sum(comp[k] * WEIGHTS[k] for k in comp) / total_w) if total_w else 0
-    return {"score": score, "componentes": comp, "metricas": metrics}
+    return {"score": weighted(comp), "componentes": comp, "metricas": metrics}
 
 
 def update_history(result):

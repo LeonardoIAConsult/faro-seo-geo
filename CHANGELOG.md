@@ -3,6 +3,14 @@
 Todos los cambios notables de Faro SEO·GEO. Formato basado en
 [Keep a Changelog](https://keepachangelog.com/es/1.1.0/).
 
+## [0.2.6] — 2026-12-28
+
+### Fixed
+- **Salud:** `health_check.py` ya no avisa de una caída falsa cuando vuelve un dato que faltaba. Compara la
+  nota solo con los componentes medidos en las dos corridas.
+- **Salud:** la alarma de citación por IA exige que bajen las citas y también la tasa. Antes saltaba con
+  menos citas aunque se hubieran medido menos preguntas y la tasa mejorara.
+
 ## [0.2.5] — 2026-12-28
 
 ### Fixed

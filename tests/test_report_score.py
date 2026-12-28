@@ -91,3 +91,9 @@ def test_geo_sin_medir_no_puntua_como_cero():
     r = rs.compute(ONPAGE, TECH_CLEAN, FUNC_CLEAN, SCHEMA_OK, geo=hueco)
     assert "geo" not in r["componentes"]
     assert "geo" in rs.compute(ONPAGE, TECH_CLEAN, FUNC_CLEAN, SCHEMA_OK, geo=GEO)["componentes"]
+
+
+def test_metricas_guardan_preguntas_medidas():
+    geo = {"queries": 15, "medidas": 8, "citado": 3, "tasa_citacion": 0.38}
+    assert rs.compute(ONPAGE, TECH_CLEAN, FUNC_CLEAN, SCHEMA_OK, geo=geo)["metricas"]["geo_medidas"] == 8
+    assert rs.compute(ONPAGE, TECH_CLEAN, FUNC_CLEAN, SCHEMA_OK, geo=GEO)["metricas"]["geo_medidas"] == 10

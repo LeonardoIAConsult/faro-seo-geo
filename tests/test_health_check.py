@@ -69,6 +69,39 @@ def test_evaluate_geo_baja():
     assert any("Citación IA" in x["msg"] for x in hc.evaluate(cur, prev))
 
 
+def _con_comp(tecnica, geo=None):
+    import report_score as rs
+    comp = {"tecnica": tecnica, "funcional": 100, "schema": 100, "contenido": 100}
+    if geo is not None:
+        comp["geo"] = geo
+    return {"date": "2026-07-30", "score": rs.weighted(comp), "componentes": comp, "metricas": {}}
+
+
+def test_vuelve_geo_tras_caida_total_no_es_regresion():
+    cur, prev = _con_comp(45, geo=27), _con_comp(45)
+    assert prev["score"] - cur["score"] >= 3      # la nota cruda si baja
+    assert hc.evaluate(cur, prev) == []
+
+
+def test_vuelve_geo_pero_lo_demas_cayo_si_es_regresion():
+    f = hc.evaluate(_con_comp(20, geo=27), _con_comp(45))
+    assert [x["sev"] for x in f] == ["REGRESION"] and "cayó" in f[0]["msg"]
+
+
+def test_mismos_componentes_la_caida_de_geo_sigue_alarmando():
+    assert any("cayó" in x["msg"] for x in hc.evaluate(_con_comp(45, geo=0), _con_comp(45, geo=27)))
+
+
+def test_citacion_compara_tasa_y_no_solo_conteo():
+    def baja(c, n, pc, pn):
+        return hc.citation_dropped({"geo_citado": c, "geo_medidas": n}, {"geo_citado": pc, "geo_medidas": pn})
+    assert not baja(3, 8, 4, 15)      # menos citas, mejor tasa
+    assert baja(3, 15, 4, 15)
+    assert not baja(5, 15, 4, 8)      # vuelve la medicion completa: mas citas, tasa menor
+    # snapshot previo sin geo_medidas: usa geo_queries
+    assert not hc.citation_dropped({"geo_citado": 3, "geo_medidas": 8}, {"geo_citado": 4, "geo_queries": 15})
+
+
 def test_evaluate_conflicto_canonica():
     cur = _snap(85, high=0)
     index = {"conflictos_canonical": [{"url": "/a"}, {"url": "/b"}]}
